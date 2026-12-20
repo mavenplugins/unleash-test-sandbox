@@ -147,6 +147,43 @@ jobs:
           # Maven Central mirrors see: https://repo.maven.apache.org/maven2/.meta/repository-metadata.xml
           maven-repo-url: 'https://maven-central-eu.storage-download.googleapis.com/maven2'
 
+      - name: Create Maven settings.xml
+        id: create-maven-settings
+        uses: mavenplugins/actions-maven-settings-action@vHEAD
+        with:
+          # Override file created by step 'setup-java-home' above
+          override: true
+          sonatypeSnapshots: true
+          githubServer: false
+          # Note: server-id must comply with config in org-parent/pom.xml
+          servers: |
+            [{
+              "id": "organization_nexus",
+              "username": "${env.OSSRH_USERNAME}",
+              "password": "${env.OSSRH_PASSWORD}"
+             },
+             {
+              "id": "gpg.passphrase",
+              "passphrase": "${env.MAVEN_GPG_PASSPHRASE}",
+              "configuration": {}
+             }]
+
+      - name: Show initial Maven setup result
+        run: |
+          echo "PATH:      ${PATH}"
+          echo "JAVA_HOME: ${JAVA_HOME}"
+          mvn --version
+          echo "MAVEN_ARGS: ${MAVEN_ARGS}"
+          echo "MAVEN_OPTS: ${MAVEN_OPTS}"
+          echo "##### BEGIN - settings.xml"
+          cat ~/.m2/settings.xml
+          echo "##### END - settings.xml"
+          echo "##### BEGIN - toolchains.xml"
+          cat ~/.m2/toolchains.xml
+          echo "##### END - toolchains.xml"
+        env:
+          MAVEN_OPTS: ${{ inputs.mavenOpts }}
+
       - name: Test unleash version goals
         run: |
 
