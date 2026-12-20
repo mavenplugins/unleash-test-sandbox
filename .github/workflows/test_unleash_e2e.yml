@@ -184,7 +184,7 @@ jobs:
  
           # Validate release version calculated
           # Run the command once with all outputs visible
-          mvn -U unleash:releaseVersion
+          mvn -B -U unleash:releaseVersion
           UNLEASH_CALCULATED_RELEASE_VERSION=$(mvn -q unleash:releaseVersion -DforceStdout)
           echo "Unleash calculated release version: ${UNLEASH_CALCULATED_RELEASE_VERSION}"
           if [[ "${UNLEASH_CALCULATED_RELEASE_VERSION}" != "${EXPECTED_RELEASE_VERSION}" ]]; then
@@ -219,11 +219,11 @@ jobs:
 
           # Print workflow
           echo "Test print workflow only:"
-          mvn unleash:perform -DprintWorkflow
+          mvn -B unleash:perform -DprintWorkflow
 
           # Print available steps
           echo "Test print available steps only:"
-          mvn unleash:perform -DprintSteps
+          mvn -B unleash:perform -DprintSteps
 
 
   job_Test_Unleash_01:
