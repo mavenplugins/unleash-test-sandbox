@@ -144,6 +144,8 @@ jobs:
         if: matrix.mavenVersion != steps.default-maven.outputs.maven-version
         with:
           maven-version: '${{ matrix.mavenVersion }}'
+          # Maven Central mirrors see: https://repo.maven.apache.org/maven2/.meta/repository-metadata.xml
+          maven-repo-url: 'https://maven-central-eu.storage-download.googleapis.com/maven2'
 
       - name: Test unleash version goals
         run: |
