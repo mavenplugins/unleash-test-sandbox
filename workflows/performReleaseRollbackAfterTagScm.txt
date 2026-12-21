@@ -7,7 +7,8 @@
 #
 storeScmRevision
 checkProjectVersions
-checkParentVersions
+# Tolerate snapshot parent - since we are testing
+#checkParentVersions
 checkDependencies
 # Tolerate snapshot plugins - since we are testing
 #checkPlugins
