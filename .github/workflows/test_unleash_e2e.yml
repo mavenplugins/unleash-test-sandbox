@@ -2,6 +2,24 @@ name: Test Maven Unleash E2E
 
 on:
   workflow_dispatch:
+    # Note: These inputs apply to manual runs only. Any other trigger (e.g. schedule) runs all test jobs.
+    inputs:
+      testUnleashVersionGoalsAndPrints:
+        type: boolean
+        default: false
+        description: "Test Version Goals (job_Test_Unleash_Version_Goals_And_Prints)"
+      testUnleash01:
+        type: boolean
+        default: false
+        description: "T01 LogScmProviderTagAndMsgPrefix (job_Test_Unleash_01)"
+      testUnleash02:
+        type: boolean
+        default: false
+        description: "T02 RollbackAfterTagScm (job_Test_Unleash_02)"
+      testUnleash03:
+        type: boolean
+        default: false
+        description: "T03 ReleaseRollbackAfterDeployArtifacts (job_Test_Unleash_03)"
 
   # ┌───────────── minute (0 - 59)
   # │ ┌───────────── hour (0 - 23)
@@ -102,16 +120,23 @@ jobs:
   job_Test_Unleash_Version_Goals_And_Prints:
     name: Test Version Goals
     needs: job_Reset_TestBranch
+    if: >-
+      ${{
+            !cancelled()
+         && needs.job_Reset_TestBranch.result == 'success'
+         && !contains(needs.*.result, 'failure')
+         && (github.event_name != 'workflow_dispatch' || inputs.testUnleashVersionGoalsAndPrints)
+      }}
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 1
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.15, 3.9.12, 3.9.8, 3.8.3, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
     steps:
       - name: Checkout test branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           # Explicitly provide the ref path rather than using the original triggering SHA,
           # since that might have changed by particular jobs in multi job scenarios
@@ -293,12 +318,19 @@ jobs:
     # Test 01 logScmProviderTagAndMsgPrefix.txt
     name: T01
     needs: [job_Test_Unleash_Version_Goals_And_Prints, job_Reset_TestBranch]
+    if: >-
+      ${{
+            !cancelled()
+         && needs.job_Reset_TestBranch.result == 'success'
+         && !contains(needs.*.result, 'failure')
+         && (github.event_name != 'workflow_dispatch' || inputs.testUnleash01)
+      }}
     strategy:
       max-parallel: 1
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.15, 3.9.12, 3.9.8, 3.8.3, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
     # Elevate permission on repo content to write to allow git pushing
     permissions:
       contents: write
@@ -319,12 +351,19 @@ jobs:
     # Test 02 RollbackAfterTagScm
     name: T02
     needs: [job_Test_Unleash_01, job_Reset_TestBranch]
+    if: >-
+      ${{
+            !cancelled()
+         && needs.job_Reset_TestBranch.result == 'success'
+         && !contains(needs.*.result, 'failure')
+         && (github.event_name != 'workflow_dispatch' || inputs.testUnleash02)
+      }}
     strategy:
       max-parallel: 1
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.15, 3.9.12, 3.9.8, 3.8.3, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
     # Elevate permission on repo content to write to allow git pushing
     permissions:
       contents: write
@@ -342,15 +381,22 @@ jobs:
 
 
   job_Test_Unleash_03:
-    # Test 03 NoDeployRollbackAfterInstallArtifacts
+    # Test 03 ReleaseRollbackAfterDeployArtifacts
     name: T03
     needs: [job_Test_Unleash_02, job_Reset_TestBranch]
+    if: >-
+      ${{
+            !cancelled()
+         && needs.job_Reset_TestBranch.result == 'success'
+         && !contains(needs.*.result, 'failure')
+         && (github.event_name != 'workflow_dispatch' || inputs.testUnleash03)
+      }}
     strategy:
       max-parallel: 1
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.15, 3.9.12, 3.9.8, 3.8.3, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
     # Elevate permission on repo content to write to allow git pushing
     permissions:
       contents: write
@@ -371,6 +417,12 @@ jobs:
   job_Clear_Cache:
     name: Clear Cache
     needs: [job_Test_Unleash_03, job_Reset_TestBranch]
+    if: >-
+      ${{
+            !cancelled()
+         && needs.job_Reset_TestBranch.result == 'success'
+         && !contains(needs.*.result, 'failure')
+      }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
