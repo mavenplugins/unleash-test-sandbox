@@ -94,7 +94,7 @@ jobs:
         id: test-matrix
         run: |
           # use newer versions first
-          echo 'mavenVersions=["3.9.16", "3.8.9", "3.6.3", "3.5.2", "3.3.9"]' >> "$GITHUB_OUTPUT"
+          echo 'mavenVersions=["3.10.3", "3.3.9", "3.9.16", "3.8.9", "3.6.3", "3.5.2"]' >> "$GITHUB_OUTPUT"
 
       - name: Checkout test branch
         uses: actions/checkout@v6
