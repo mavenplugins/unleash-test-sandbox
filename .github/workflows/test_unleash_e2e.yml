@@ -143,11 +143,14 @@ jobs:
           ref: ${{ github.ref }}
           token: ${{ secrets.SERVICE_USER_PAT }}
 
+      # This job executes unleash goals only, but no Maven lifecycle. Hence it must use its own cache, which does not
+      # shadow the cache of the build jobs below. Different Maven versions bind different plugin versions, so the
+      # cache is per Maven version.
       - name: Cache Maven repo
         uses: actions/cache@v6
         with:
           path: ~/.m2/repository
-          key: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}
+          key: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-goals-maven-${{ matrix.mavenVersion }}
 
       # Setup JAVA home with Maven settings
       - name: Setup JAVA home with Maven settings.xml
@@ -344,7 +347,8 @@ jobs:
       mavenVersion: ${{ matrix.mavenVersion }}
       mavenOpts: '-Dversion.java=${{ matrix.javaVersion }} -Dunleash.isDeployDryRun=true'
       javaHomeVersion: ${{ matrix.javaVersion }}
-      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}
+      # T01 is the first job running a full build. It saves the cache per Maven version.
+      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-build-maven-${{ matrix.mavenVersion }}
 
 
   job_Test_Unleash_02:
@@ -377,7 +381,9 @@ jobs:
       mavenVersion: ${{ matrix.mavenVersion }}
       mavenOpts: '-Dversion.java=${{ matrix.javaVersion }} -Dunleash.isDeployDryRun=true'
       javaHomeVersion: ${{ matrix.javaVersion }}
-      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}
+      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-build-maven-${{ matrix.mavenVersion }}
+      # Restore only, since the cache has been saved by T01 already.
+      mavenCacheSave: false
 
 
   job_Test_Unleash_03:
@@ -411,7 +417,9 @@ jobs:
       mavenOpts: '-Dversion.java=${{ matrix.javaVersion }} -Dunleash.isDeployDryRun=true'
       unleashOptsToAppend: -X
       javaHomeVersion: ${{ matrix.javaVersion }}
-      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}
+      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-build-maven-${{ matrix.mavenVersion }}
+      # Restore only, since the cache has been saved by T01 already.
+      mavenCacheSave: false
 
 
   job_Clear_Cache:
