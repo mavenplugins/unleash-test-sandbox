@@ -87,7 +87,15 @@ jobs:
       contents: write
     outputs:
       cacheKey: m2-unleash-e2e-${{ steps.reset-commit.outputs.resetCommitSHA1 }}
+      # Maven versions to be tested by all test jobs (JSON array)
+      mavenVersions: ${{ steps.test-matrix.outputs.mavenVersions }}
     steps:
+      - name: Define test matrix values
+        id: test-matrix
+        run: |
+          # use newer versions first
+          echo 'mavenVersions=["3.9.16", "3.8.9", "3.6.3", "3.5.2", "3.3.9"]' >> "$GITHUB_OUTPUT"
+
       - name: Checkout test branch
         uses: actions/checkout@v6
         with:
@@ -133,7 +141,7 @@ jobs:
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: ${{ fromJSON(needs.job_Reset_TestBranch.outputs.mavenVersions) }}
     steps:
       - name: Checkout test branch
         uses: actions/checkout@v7
@@ -317,6 +325,10 @@ jobs:
           mvn -B unleash:perform -DprintSteps
 
 
+  # Note on Maven repo caches: A cache entry is immutable and never saved again after an exact key hit. Each test job
+  # (and Maven version) therefore saves its own cache, which is initialized from the one of the previous job via
+  # restore keys. The unleash workflows of the jobs T01 - T03 download further dependencies.
+  # All cache keys start with the common prefix of output cacheKey of job_Reset_TestBranch.
   job_Test_Unleash_01:
     # Test 01 logScmProviderTagAndMsgPrefix.txt
     name: T01
@@ -333,7 +345,7 @@ jobs:
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: ${{ fromJSON(needs.job_Reset_TestBranch.outputs.mavenVersions) }}
     # Elevate permission on repo content to write to allow git pushing
     permissions:
       contents: write
@@ -347,8 +359,9 @@ jobs:
       mavenVersion: ${{ matrix.mavenVersion }}
       mavenOpts: '-Dversion.java=${{ matrix.javaVersion }} -Dunleash.isDeployDryRun=true'
       javaHomeVersion: ${{ matrix.javaVersion }}
-      # T01 is the first job running a full build. It saves the cache per Maven version.
-      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-build-maven-${{ matrix.mavenVersion }}
+      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-t01-maven-${{ matrix.mavenVersion }}
+      mavenCacheRestoreKeys: |
+        ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-goals-maven-${{ matrix.mavenVersion }}
 
 
   job_Test_Unleash_02:
@@ -367,7 +380,7 @@ jobs:
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: ${{ fromJSON(needs.job_Reset_TestBranch.outputs.mavenVersions) }}
     # Elevate permission on repo content to write to allow git pushing
     permissions:
       contents: write
@@ -381,9 +394,10 @@ jobs:
       mavenVersion: ${{ matrix.mavenVersion }}
       mavenOpts: '-Dversion.java=${{ matrix.javaVersion }} -Dunleash.isDeployDryRun=true'
       javaHomeVersion: ${{ matrix.javaVersion }}
-      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-build-maven-${{ matrix.mavenVersion }}
-      # Restore only, since the cache has been saved by T01 already.
-      mavenCacheSave: false
+      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-t02-maven-${{ matrix.mavenVersion }}
+      mavenCacheRestoreKeys: |
+        ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-t01-maven-${{ matrix.mavenVersion }}
+        ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-goals-maven-${{ matrix.mavenVersion }}
 
 
   job_Test_Unleash_03:
@@ -402,7 +416,7 @@ jobs:
       matrix:
         # use newer versions first
         javaVersion: [25, 21, 17, 11, 8]
-        mavenVersion: [3.9.16, 3.8.9, 3.6.3, 3.5.2, 3.3.9]
+        mavenVersion: ${{ fromJSON(needs.job_Reset_TestBranch.outputs.mavenVersions) }}
     # Elevate permission on repo content to write to allow git pushing
     permissions:
       contents: write
@@ -417,9 +431,11 @@ jobs:
       mavenOpts: '-Dversion.java=${{ matrix.javaVersion }} -Dunleash.isDeployDryRun=true'
       unleashOptsToAppend: -X
       javaHomeVersion: ${{ matrix.javaVersion }}
-      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-build-maven-${{ matrix.mavenVersion }}
-      # Restore only, since the cache has been saved by T01 already.
-      mavenCacheSave: false
+      mavenCacheKey: ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-t03-maven-${{ matrix.mavenVersion }}
+      mavenCacheRestoreKeys: |
+        ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-t02-maven-${{ matrix.mavenVersion }}
+        ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-t01-maven-${{ matrix.mavenVersion }}
+        ${{ needs.job_Reset_TestBranch.outputs.cacheKey }}-goals-maven-${{ matrix.mavenVersion }}
 
 
   job_Clear_Cache:
@@ -439,11 +455,21 @@ jobs:
       - name: Delete cache
         shell: bash
         run: |
-          CACHE_KEY="${{ needs.job_Reset_TestBranch.outputs.cacheKey }}"
-          echo "deleting cache ${CACHE_KEY}"
-          gh api \
-            --method DELETE \
+          # All cache keys of this workflow run start with this common prefix.
+          # Note: Deleting by key via REST API requires a complete key, whereas listing accepts a key prefix.
+          # So we list the caches by prefix and delete them by id.
+          CACHE_KEY_PREFIX="${{ needs.job_Reset_TestBranch.outputs.cacheKey }}"
+          echo "deleting caches with key prefix ${CACHE_KEY_PREFIX}"
+          CACHE_IDS=$(gh api --paginate \
             -H 'Accept: application/vnd.github+json' \
-            "/repos/${GITHUB_REPOSITORY}/actions/caches?key=${CACHE_KEY}"
+            "/repos/${GITHUB_REPOSITORY}/actions/caches?key=${CACHE_KEY_PREFIX}&per_page=100" \
+            --jq '.actions_caches[].id')
+          for CACHE_ID in ${CACHE_IDS}; do
+            echo "deleting cache id ${CACHE_ID}"
+            gh api \
+              --method DELETE \
+              -H 'Accept: application/vnd.github+json' \
+              "/repos/${GITHUB_REPOSITORY}/actions/caches/${CACHE_ID}"
+          done
         env:
           GH_TOKEN: ${{ github.token }}
