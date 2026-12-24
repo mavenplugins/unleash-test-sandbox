@@ -195,7 +195,7 @@ jobs:
           #sonatypeSnapshots: true
           repositories: |
             [{
-              "id": "organization_nexus",
+              "id": "organization_nexus_snapshots",
               "name": "Sonatype Central Portal Snapshots",
               "url": "https://central.sonatype.com/repository/maven-snapshots",
               "snapshots": {
@@ -207,7 +207,7 @@ jobs:
             }]
           pluginRepositories: |
             [{
-              "id": "organization_nexus",
+              "id": "organization_nexus_snapshots",
               "name": "Sonatype Central Portal Plugin Snapshots (plugins)",
               "url": "https://central.sonatype.com/repository/maven-snapshots",
               "snapshots": {
@@ -220,7 +220,12 @@ jobs:
           # Note: server-id must comply with config in org-parent/pom.xml
           servers: |
             [{
-              "id": "organization_nexus",
+              "id": "organization_nexus_snapshots",
+              "username": "${env.OSSRH_USERNAME}",
+              "password": "${env.OSSRH_PASSWORD}"
+             },
+             {
+              "id": "organization_nexus_releases",
               "username": "${env.OSSRH_USERNAME}",
               "password": "${env.OSSRH_PASSWORD}"
              },
